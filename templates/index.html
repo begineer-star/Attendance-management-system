@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Attendance OCR System</title>
+</head>
+<body>
+<h2>Upload Attendance Sheet (PDF/JPG/PNG)</h2>
+<input type="file" id="fileInput">
+<button onclick="uploadFile()">Upload</button>
+<button onclick="downloadCSV()">Download as CSV</button>
+
+<h3>Attendance Table</h3>
+<table id="attendanceTable" border="1">
+  <tr><th>Name</th><th>Subject</th><th>Status</th></tr>
+</table>
+
+<script>
+async function uploadFile() {
+  const file = document.getElementById("fileInput").files[0];
+  if (!file) { alert("Select file"); return; }
+
+  const formData = new FormData();
+  formData.append("file", file);
+
+  const res = await fetch("/upload", { method: "POST", body: formData });
+  const data = await res.json();
+
+  const table = document.getElementById("attendanceTable");
+  // Clear previous rows except header
+  while (table.rows.length > 1) table.deleteRow(1);
+
+  window.attendanceData = [];
+  data.students.forEach(student => {
+    student.subjects.forEach(subject => {
+      const row = table.insertRow();
+      row.insertCell(0).innerText = student.name;
+      row.insertCell(1).innerText = subject;
+      const statusCell = row.insertCell(2);
+      const select = document.createElement("select");
+      ["Present", "Absent"].forEach(opt => {
+        const option = document.createElement("option");
+        option.value = opt;
+        option.text = opt;
+        select.appendChild(option);
+      });
+      statusCell.appendChild(select);
+      window.attendanceData.push({ name: student.name, subject, status: "Present" });
+      select.addEventListener("change", function() {
+        const entry = window.attendanceData.find(e => e.name === student.name && e.subject === subject);
+        if (entry) entry.status = this.value;
+      });
+    });
+  });
+}
+
+function downloadCSV() {
+  if (!window.attendanceData || window.attendanceData.length === 0) {
+    alert("No data to download");
+    return;
+  }
+  let csv = "Name,Subject,Status\n";
+  window.attendanceData.forEach(row => {
+    csv += `${row.name},${row.subject},${row.status}\n`;
+  });
+  const blob = new Blob([csv], { type: 'text/csv' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = 'attendance.csv';
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+}
+</script>
+</body>
+</html>
